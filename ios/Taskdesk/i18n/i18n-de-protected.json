@@ -475,5 +475,10 @@
   "Repos, issues, pull requests and Actions": "Repos, Issues, Pull Requests und Actions",
   "Issues, projects and cycles": "Issues, Projekte und Zyklen",
   "Contacts, deals and companies": "Kontakte, Deals und Firmen",
-  "Connect": "Verbinden"
+  "Connect": "Verbinden",
+  "Sign in again on the server": "Auf dem Server neu anmelden",
+  "Enter this code at Microsoft:": "Gib diesen Code bei Microsoft ein:",
+  "Open Microsoft": "Microsoft öffnen",
+  "Waiting for Microsoft…": "Warte auf Microsoft…",
+  "Getting a code from Microsoft…": "Code von Microsoft wird geholt…"
 }
