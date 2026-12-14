@@ -334,9 +334,11 @@ class Api(private val pairing: Pairing) {
         json.decodeFromString(ProviderUsage.serializer(), sendRaw("/api/providers/${enc(id)}/key", "POST", encode(mapOf("value" to value)).toString().toRequestBody(JSON_TYPE), slow = true))
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     /** Settings › AI cost of the web (read only); slow client: the server asks the vendors for the plans first. */
-    suspend fun usage(days: Int): UsageSummary = json.decodeFromString(UsageSummary.serializer(), sendRaw("/api/usage?days=$days", "GET", null, slow = true))
-    /** The same for one calendar month (`YYYY-MM`, UTC like the ledger's days). */
-    suspend fun usage(month: String): UsageSummary = json.decodeFromString(UsageSummary.serializer(), sendRaw("/api/usage?month=$month", "GET", null, slow = true))
+    suspend fun usage(days: Int, month: String? = null, waitPlans: Boolean = false): UsageSummary {
+        val period = if (month == null) "days=$days" else "month=$month"
+        val path = "/api/usage?$period&report=1" + if (waitPlans) "&waitPlans=1" else ""
+        return json.decodeFromString(UsageSummary.serializer(), sendRaw(path, "GET", null, slow = waitPlans))
+    }
     suspend fun bots(): List<BotStats> = json.decodeFromString(ListSerializer(BotStats.serializer()), send("/api/bots"))
 
     suspend fun todos(): TodosPage = json.decodeFromString(TodosPage.serializer(), send("/api/todos"))

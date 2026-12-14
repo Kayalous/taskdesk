@@ -3100,7 +3100,7 @@ async function acpTurnEnd(task: Task, run: Run, provider: Provider, flavor: AcpF
   run.abort.signal.addEventListener('abort', stop, { once: true });
   try {
     const r = await body();
-    if (flavor === AGY && !run.parked) observeAntigravityTurn(task.owner, r?.usage?.totalTokens);
+    if (flavor === AGY && !run.parked) observeAntigravityTurn(task.owner, r?.usage?.totalTokens, task.id);
     t.updates.flush();
     run.outcome.lastText = t.updates.last;
     if (r.stopReason === 'cancelled' || run.abort.signal.aborted) run.outcome.aborted = !run.sendNow;
@@ -3390,7 +3390,7 @@ async function acpOneShot(task: Task, prompt: string, flavor: AcpFlavor, signal?
     }
     if (opts.small) for (const c of lowReasoningCalls(s, s.sessionId, flavor.spec ?? undefined)) await acp.request(c.method, c.params).catch(() => null);
     const r = await acp.request<AcpPromptResult>('session/prompt', { sessionId: s.sessionId, prompt: [{ type: 'text', text: prompt }] });
-    if (flavor === AGY) observeAntigravityTurn(task.owner, r?.usage?.totalTokens);
+    if (flavor === AGY) observeAntigravityTurn(task.owner, r?.usage?.totalTokens, task.id);
     await acp.request('session/close', { sessionId: s.sessionId }).catch(() => null);
     return text.trim();
   } finally {

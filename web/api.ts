@@ -647,7 +647,12 @@ const rawApi = {
   /** The whole task, with its session details (the list leaves them out). */
   task: (id: string) => call<Task>('GET', `/api/tasks/${id}`),
   usagePlan: (account: string, plan: string | null) => call<{ ok: true }>('POST', '/api/usage/plan', { account, plan }),
-  usage: (range: number | string) => call<UsageSummary>('GET', typeof range === 'number' ? `/api/usage?days=${range}` : `/api/usage?month=${range}`),
+  usage: async (range: number | string, waitPlans = false) => {
+    const period = `${typeof range === 'number' ? 'days' : 'month'}=${range}`;
+    const report = await call<UsageSummary>('GET', `/api/usage?${period}&report=1${waitPlans ? '&waitPlans=1' : ''}`, undefined, waitPlans ? 55_000 : 12_000);
+    if (!report?.total || !Array.isArray(report.perDay)) throw new Error('Invalid usage report');
+    return report;
+  },
   /** How this server updates itself (server mode; server/serverupdate.ts). */
   serverUpdate: () => call<ServerUpdate>('GET', '/api/server-update'),
   /** An admin: update now, switch the channel or automatic updates (the server's timer does it within seconds). */
@@ -1312,15 +1317,22 @@ export type UsagePlanList = { list: { id: string; name: string; monthly: number 
  *  `value`: its calls at API prices; `share`: of what was paid in total. */
 export type UsageProvider = { kind: string; label: string; paidAs: 'subscription' | 'perUse' | 'mixed' | 'local'; cost: number; perUse: number; subscriptions: number; share: number; calls: number; value: number };
 
+export type UsageBreakdown = {
+  perDay: { day: string; cost: number; byProvider: Record<string, number> }[];
+  perPerson: { id: string; label: string; cost: number; share: number }[];
+  perTask: { id: string; label: string; person?: string; cost: number; share: number }[];
+  work: number;
+};
+
 /** GET /api/usage (server/usagelog.ts `UsageSummary` and `CostSplit`). */
-export type UsageSummary = {
+export type UsageSummary = UsageBreakdown & {
   from: number;
   to: number;
   days: number;
   scope: 'all' | 'mine';
   /** `paid`: what was really paid in the days shown, `perUse` (calls paid per use) + `subscriptions` (the accounts' monthly
    *  fees, spread over the days); `cost`: the list price of all calls. */
-  total: { cost: number; paid: number; perUse: number; subscriptions: number; calls: number; tokens: number };
+  total: { cost: number; paid: number; perUse: number; subscriptions: number; calls: number; tokens?: number };
   antigravity?: { turns: number; tokens: number };
   /** The Claude accounts: their plan (`api`: Anthropic said so; `manual`: picked by hand, maybe out of date), its list
    *  price a month (null: unknown) and the part in the days shown. */
@@ -1329,29 +1341,9 @@ export type UsageSummary = {
   /** Each vendor's plan prices from its own public source; `error` when they can't be read (its subscriptions count
    *  nothing then). */
   plans: Record<UsageVendor, UsagePlanList>;
-  /** What was paid per use, per model. */
-  paid: UsageShare[];
-  /** The price list in use: fetched at (0: built-in Claude prices) and its source. */
-  prices: { fetched: number; source: string };
-  people: UsageShare[];
-  kinds: UsageShare[];
-  categories: UsageShare[];
-  models: UsageShare[];
-  daily: { day: string; cost: number; paid: number; byPerson: Record<string, number> }[];
-  top: { id: string; title: string; person?: string; category: string; cost: number; calls: number; model: string; avgContext: number; cacheHit: number; why: string }[];
-  stats: { cacheHit: number; over400k: number; over400kCalls: number; opusShare: number; avgContext: number; contexts: { label: string; calls: number; cost: number; perCall: number }[]; parts: { input: number; output: number; cacheRead: number; cacheWrite: number }; night: number };
-  change: { at: number; beforePerDay: number; afterPerDay: number; afterHours: number } | null;
-  unsorted: number;
-  classifying: boolean;
-  /** What was paid per provider (server/usagelog.ts `costSplit`), and the work every day of the period per provider
-   *  kind, per person and per task, in one measure: plan calls at their API price, pay per use as paid. */
   providers: UsageProvider[];
-  perDay: { day: string; cost: number; byProvider: Record<string, number> }[];
-  perPerson: { id: string; label: string; cost: number; share: number }[];
-  perTask: { id: string; label: string; person?: string; cost: number; share: number }[];
-  /** The total of that measure (what `share` of perPerson and perTask is a part of). */
-  work: number;
-  /** ACP agents (Kiro, Cursor, …) tasks ran on in the period: they report no usage, so they are not counted. */
+  actual?: UsageBreakdown;
+  plansPending?: boolean;
   otherAgents: string[];
 };
 export type UsageCap = { fiveHour?: number | null; sevenDay?: number | null };

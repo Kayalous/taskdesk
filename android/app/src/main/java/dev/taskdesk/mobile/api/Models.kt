@@ -535,7 +535,20 @@ data class ChatEvent(
     val perPerson: List<Share> = emptyList(),
     val perTask: List<Share> = emptyList(),
     val otherAgents: List<String> = emptyList(),
+    val actual: Breakdown? = null,
+    val plansPending: Boolean = false,
 ) {
+    @Serializable data class Breakdown(val perDay: List<Day>, val perPerson: List<Share>, val perTask: List<Share>)
+
+    fun showing(showActual: Boolean): UsageSummary {
+        val split = actual ?: return this
+        if (showActual) return copy(perDay = split.perDay, perPerson = split.perPerson, perTask = split.perTask)
+        val listProviders = providers.map { p ->
+            p.copy(cost = p.value, share = if (total.cost > 0) p.value / total.cost else 0.0)
+        }.sortedWith(compareBy<Provider> { it.paidAs == "local" }.thenByDescending { it.cost })
+        return copy(providers = listProviders)
+    }
+
     @Serializable data class Share(val id: String = "", val label: String = "", val person: String? = null, val cost: Double = 0.0, val share: Double = 0.0)
     @Serializable data class Total(val cost: Double = 0.0, val paid: Double = 0.0, val perUse: Double = 0.0, val subscriptions: Double = 0.0, val calls: Double = 0.0)
     /** `source`: api (the vendor says the plan) or manual (picked by hand, maybe out of date); `monthly` null: unknown. */

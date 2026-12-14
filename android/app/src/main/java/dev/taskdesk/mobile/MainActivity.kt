@@ -379,7 +379,7 @@ class MainActivity : ComponentActivity() {
                         usageReport && pairing != null -> {
                             BackHandler { usageReport = false }
                             dev.taskdesk.mobile.ui.UsageReportScreen(
-                                load = { d, m -> if (m != null) Api(pairing!!).usage(m) else Api(pairing!!).usage(d) },
+                                load = { d, m, waitPlans -> Api(pairing!!).usage(d, m, waitPlans) },
                                 onBack = { usageReport = false },
                                 onOpenTask = { tid -> usageReport = false; store.setTab(Store.Tab.TASKS); store.open(tid) },
                                 onLimits = { usageReport = false; dev.taskdesk.mobile.ui.SettingsNav.page = "accounts" },

@@ -27,6 +27,8 @@ struct UsageSummary: Codable {
     struct Day: Codable, Identifiable { var day: String; var cost: Double; var byProvider: [String: Double]; var id: String { day } }
     struct Share: Codable, Identifiable { var id: String; var label: String; var person: String?; var cost: Double; var share: Double }
 
+    struct Breakdown: Codable { var perDay: [Day]; var perPerson: [Share]; var perTask: [Share] }
+
     var days: Int
     var scope: String?
     var total: Total
@@ -39,6 +41,29 @@ struct UsageSummary: Codable {
     var perPerson: [Share]?
     var perTask: [Share]?
     var otherAgents: [String]?
+    var actual: Breakdown?
+    var plansPending: Bool?
+
+    func showing(actual showActual: Bool) -> Self {
+        guard let actual else { return self }
+        var copy = self
+        if showActual {
+            copy.perDay = actual.perDay
+            copy.perPerson = actual.perPerson
+            copy.perTask = actual.perTask
+        } else {
+            copy.providers = providers?.map { p in
+                var row = p
+                row.cost = p.value ?? 0
+                row.share = total.cost > 0 ? row.cost / total.cost : 0
+                return row
+            }.sorted {
+                if ($0.paidAs == "local") != ($1.paidAs == "local") { return $1.paidAs == "local" }
+                return $0.cost > $1.cost
+            }
+        }
+        return copy
+    }
 }
 
 /// The page's words and numbers, the same rules as web/Usage.tsx.
@@ -136,7 +161,10 @@ struct UsageReportView: View {
     @State private var month = UsageReport.monthOf()
     @State private var summary: UsageSummary?
     @State private var error: String?
-    @State private var valueOpen = false
+    @State private var actual = true
+    @State private var loading = true
+    @State private var retry = 0
+    @State private var loadID = UUID()
     @State private var allTasks = false
     private typealias U = SettingsTree.Usage
 
@@ -150,20 +178,28 @@ struct UsageReportView: View {
                 }
                 .pickerStyle(.segmented)
                 if days == 0 { monthStepper }
+                if summary?.actual != nil {
+                    Picker(tr("Cost basis"), selection: $actual) {
+                        Text(tr("Actual cost")).tag(true)
+                        Text(tr("List price")).tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                }
                 if let error {
                     Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(Palette.danger)
+                    Button(tr("Retry")) { retry += 1 }
                 }
-                if let s = summary {
-                    content(s)
-                } else if error == nil {
+                if loading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                } else if let s = summary {
+                    content(s.showing(actual: actual))
                 }
             }
             .padding(16)
         }
         .background(Palette.bg)
         .refreshable { await load() }
-        .task(id: "\(days)|\(month)") { await load() }
+        .task(id: "\(days)|\(month)|\(retry)") { await load() }
         .navigationTitle(tr(SettingsTree.entry("usage").key))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -191,32 +227,34 @@ struct UsageReportView: View {
     }
 
     @ViewBuilder private func content(_ s: UsageSummary) -> some View {
-        let notes = UsageReport.planNotes(s)
-        // The blocks in the spec's order (SettingsTree.Usage, web/settings.cases.json): What you pay, By provider,
-        // Per day, Per person, Per task.
-        ReportGroup(title: tr(U.whatYouPay), note: notes.isEmpty ? nil : notes.joined(separator: " ")) {
+        let notes = actual && s.plansPending != true ? UsageReport.planNotes(s) : []
+        ReportGroup(title: actual ? tr(U.whatYouPay) : tr("Value at API prices"), note: notes.isEmpty ? nil : notes.joined(separator: " ")) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(UsageReport.money(s.total.paid)).font(.largeTitle.weight(.bold).monospacedDigit()).foregroundStyle(Palette.ink)
-                Text(tr("Plans {plans} + pay per use {perUse}", ["plans": UsageReport.money(s.total.subscriptions ?? 0), "perUse": UsageReport.money(s.total.perUse ?? s.total.paid)]))
-                    .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.ink)
-                DisclosureGroup(isExpanded: $valueOpen) {
-                    Text(tr("At pay-per-token API prices this work would cost {cost}.", ["cost": UsageReport.money(s.total.cost)]))
-                        .font(.subheadline).foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
-                } label: {
-                    Text(tr("Value at API prices")).font(.subheadline).foregroundStyle(Palette.inkMuted)
+                Text(UsageReport.money(actual ? s.total.paid : s.total.cost))
+                    .font(.largeTitle.weight(.bold).monospacedDigit()).foregroundStyle(Palette.ink)
+                if actual {
+                    Text(tr("Plans {plans} + pay per use {perUse}", ["plans": UsageReport.money(s.total.subscriptions ?? 0), "perUse": UsageReport.money(s.total.perUse ?? s.total.paid)]))
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.ink)
+                    if s.actual == nil {
+                        Text(tr("At pay-per-token API prices this work would cost {cost}.", ["cost": UsageReport.money(s.total.cost)]))
+                            .font(.subheadline).foregroundStyle(Palette.inkMuted)
+                    }
+                    if s.plansPending == true && error == nil {
+                        Text(tr("Updating subscription costs…")).font(.footnote).foregroundStyle(Palette.inkMuted)
+                    }
                 }
-                .tint(Palette.inkMuted)
             }
         }
         if let providers = s.providers, !providers.isEmpty {
             ReportGroup(title: tr(U.byProvider)) {
-                ForEach(providers) { p in ProviderRow(p: p, unknown: UsageReport.planUnknown(s, kind: p.kind)) }
+                ForEach(providers) { p in ProviderRow(p: p, unknown: actual && s.plansPending != true && UsageReport.planUnknown(s, kind: p.kind)) }
             }
         }
-        // Per day, Per person and Per task show the work in one measure (plan calls at API prices, pay per use as paid):
-        // a plan's fee is the same every day and would say nothing about the day.
-        if let days = s.perDay, days.reduce(0, { $0 + $1.cost }) > 0 {
-            ReportGroup(title: tr(U.perDay), tip: tr("Plans count at API prices here, so each day shows how much was done; pay per use counts as paid.")) { DayChart(s: s, days: days) }
+        if let days = s.perDay, days.contains(where: { $0.cost > 0 }) {
+            let tip = actual && s.actual != nil
+                ? tr("Subscription fees are allocated by recorded usage. Fees without matching usage appear as unassigned.")
+                : tr("Plans count at API prices here, so each day shows how much was done; pay per use counts as paid.")
+            ReportGroup(title: tr(U.perDay), tip: tip) { DayChart(s: s, days: days) }
         }
         let people = UsageReport.people(s)
         if !people.isEmpty {
@@ -227,7 +265,7 @@ struct UsageReportView: View {
         let tasks = UsageReport.tasks(s, all: allTasks)
         if !tasks.isEmpty {
             ReportGroup(title: tr(U.perTask)) {
-                ForEach(tasks) { t in ShareRow(name: t.label, share: t.share, cost: t.cost) }
+                ForEach(tasks) { t in ShareRow(name: t.id == "k:unassigned-plan" ? tr("Unassigned subscriptions") : t.label, share: t.share, cost: t.cost) }
                 if UsageReport.tasks(s, all: true).count > UsageReport.tasksFirst {
                     Button(allTasks ? tr("Show less") : tr("Show more")) { withAnimation(.snappy) { allTasks.toggle() } }
                         .font(.subheadline).tint(Palette.inkMuted)
@@ -245,11 +283,29 @@ struct UsageReportView: View {
 
     private func load() async {
         guard let api = store.api else { return }
+        let request = UUID()
+        loadID = request
+        let selectedDays = days
+        let selectedMonth = days == 0 ? month : nil
+        loading = true
+        error = nil
+        summary = nil
         do {
-            let s = days == 0 ? try await api.usage(month: month) : try await api.usage(days: days)
-            withAnimation(.snappy) { summary = s; error = nil }
+            let first = try await api.usage(days: selectedDays, month: selectedMonth)
+            try Task.checkCancellation()
+            guard request == loadID else { return }
+            withAnimation(.snappy) { summary = first; loading = false }
+            if first.plansPending == true {
+                let complete = try await api.usage(days: selectedDays, month: selectedMonth, waitPlans: true)
+                try Task.checkCancellation()
+                guard request == loadID else { return }
+                summary = complete
+                if complete.plansPending == true { error = tr("Subscription costs are still unavailable.") }
+            }
         } catch {
-            self.error = error.localizedDescription
+            if Task.isCancelled || request != loadID { return }
+            loading = false
+            self.error = summary == nil ? tr("Could not load the usage.") : tr("Subscription costs are still unavailable.")
         }
     }
 }
@@ -310,7 +366,7 @@ private struct ProviderRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(tr("{share} of what you pay", ["share": UsageReport.pct(p.share)]))
+        .accessibilityValue(tr("{share} of the total", ["share": UsageReport.pct(p.share)]))
     }
 }
 
