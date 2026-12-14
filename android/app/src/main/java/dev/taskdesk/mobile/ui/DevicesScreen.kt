@@ -59,7 +59,8 @@ import java.time.format.DateTimeFormatter
  * My devices, each machine once: the person's devices on the server's own Taskdesk network (server/mesh.ts, docs/mesh.md;
  * removing one) and the computers and SSH machines that run tasks (an admin adds an SSH machine, removes one and picks
  * the default, as on the web). A computer that is both is one row (DeviceGroups.kt). Then Where new tasks run: whether
- * new tasks go to your computer, and how many at once (with a paired computer). Then the network blocks
+ * new tasks go to your computer, and how many at once (with a paired computer). Then Load (LoadScreen.kt: is this server
+ * big enough). Then the network blocks
  * (`networkBlocks`, ServerPage.kt): the Taskdesk network with Add a phone / Add a computer, the Connection (the server,
  * your servers, Disconnect) and Shared links under Advanced; in the demo Leave the demo. The Tailscale banner is on top.
  * `windowsOnly`: every paired computer is a Windows PC, where placement does not send tasks.
@@ -102,6 +103,13 @@ fun DevicesScreen(
     LaunchedEffect(error) { if (error != null) list.animateScrollToItem(0) }
 
     val P = dev.taskdesk.mobile.SettingsTree.Places
+    // Load (LoadScreen.kt): is this server big enough for its agents; opened from its row below, back returns here.
+    var showLoad by remember { mutableStateOf(false) }
+    val isServer = net.isServerNow ?: (me?.multiplayer == true)
+    if (showLoad) {
+        LoadScreen(api, isServer, onBack = { showLoad = false })
+        return
+    }
     // The spec's blocks (web/settings.cases.json "places"): Add environment, the server and My
     // devices, then Where new tasks run, then the Taskdesk network, Connection and Shared links (networkBlocks).
     Page(tr(dev.taskdesk.mobile.SettingsTree.section("places").key), onBack, list) {
@@ -134,6 +142,12 @@ fun DevicesScreen(
         if (places?.any { it.mac == true } == true && !windowsOnly) {
             item { Head(tr(P.WHERE_NEW_TASKS)) }
             item { PlacementRows({ path, method, body -> api.call(path, method, body) }, windowsOnly) }
+        }
+
+        // Load: is this server big enough for its agents (the web's row under Where new tasks run, web/Load.tsx).
+        if (!pairing.isDemo) {
+            item { Spacer8() }
+            item { SettingsRow(tr("Load"), value = if (isServer) tr("Is this server big enough for its agents?") else tr("Is this computer big enough for its agents?")) { showLoad = true } }
         }
 
         networkBlocks(net, api, pairing, me, offline, onDisconnect, servers)

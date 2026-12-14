@@ -6076,6 +6076,14 @@ export function App() {
               <SetGroup title={tr("Connection")}>
                 <SetRow label={tr("Address")} tip={servers.desktop ? tr("The server this app shows. Add server… opens the start page with the address field; Cancel there keeps this one.") : undefined}>
                   <span style={{ fontFamily: "var(--font-mono)" }}>{window.location.host}</span>
+                  {/* The desktop app (Mac, Windows and Linux alike) forgets the server it shows, as File › Server › Remove
+                      This Server… does (its own question first; the next saved server opens, or the start page). The plain
+                      browser has none: the page is the server itself, nothing to forget. */}
+                  {servers.desktop && servers.current && servers.canRemove(servers.current) && (
+                    <Button size="sm" variant="ghost" onClick={() => servers.current && servers.remove(servers.current)} tip={tr("This app forgets the server and opens the next saved one, or the start page. Nothing on the server is deleted.")}>
+                      {tr("Disconnect from the server")}
+                    </Button>
+                  )}
                 </SetRow>
                 {servers.available && (
                 <SetRow label={tr("Your servers")} tip={tr("Every server this device was connected to. Switch with ⌥⌘1 to ⌥⌘9 or G S; the list stays on this device.")}>

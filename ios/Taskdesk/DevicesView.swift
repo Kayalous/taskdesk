@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Settings › Environments, as the web's Settings › Environments and the spec's blocks (SettingsTree.Places): Add
 /// environment, the server (one per Taskdesk network) and My devices, then Where new tasks run (Use my
-/// computer for tasks and how many at once, with a paired computer; web/Mac.tsx `ComputerPlacement`), then the network
+/// computer for tasks and how many at once, with a paired computer; web/Mac.tsx `ComputerPlacement`), Load (LoadView.swift: is
+/// this server big enough), then the network
 /// blocks (`NetworkSections`, NetworkView.swift): Taskdesk network with Add a phone / Add a computer, Connection (the
 /// server, Your servers, Disconnect) and Shared links; in the demo Leave the demo. The Tailscale banner is on top. My devices shows each machine once: the person's devices on the server's own Taskdesk network (server/mesh.ts, docs/mesh.md; a one-time code to add one,
 /// removing one) and the computers and SSH machines that run tasks (an admin adds an SSH machine, removes one and picks the default, as on the
@@ -48,6 +49,18 @@ struct DevicesView: View {
                 serverSection
                 devicesSection
                 if let m = mac, m.paired != nil { placementSection(m) }
+                // Load: is this server big enough for its agents (the web's row under Where new tasks run, web/Load.tsx).
+                if store.pairing?.isDemo != true {
+                    Section {
+                        NavigationLink { LoadView().environmentObject(store) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tr("Load"))
+                                Text(Host.isServer ? tr("Is this server big enough for its agents?") : tr("Is this computer big enough for its agents?"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
                 NetworkSections(reload: reloadNetwork, onMesh: { mesh = $0 })
             }
             .onChange(of: error) { _, e in if e != nil { withAnimation { proxy.scrollTo("top-error", anchor: .top) } } }

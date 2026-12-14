@@ -21,6 +21,9 @@ export const DE_SERVERS: Record<string, string> = {
   'Another Taskdesk server; it joins your list': 'Ein weiterer Taskdesk-Server; er kommt in deine Liste',
   'Connect to another server with its join code or address': 'Mit einem weiteren Server verbinden, per Beitrittscode oder Adresse',
   'Open another Taskdesk server in this browser': 'Einen weiteren Taskdesk-Server in diesem Browser öffnen',
+  'Disconnect from the server': 'Vom Server trennen',
+  'This app forgets the server and opens the next saved one, or the start page. Nothing on the server is deleted.':
+    'Diese App vergisst den Server und öffnet den nächsten gespeicherten oder die Startseite. Auf dem Server wird nichts gelöscht.',
   'Forget this server on this device; nothing on it is deleted': 'Diesen Server auf diesem Gerät vergessen; auf ihm wird nichts gelöscht',
   'The server this app shows. Add server… opens the start page with the address field; Cancel there keeps this one.':
     'Der Server, den diese App zeigt. „Server hinzufügen…“ öffnet die Startseite mit dem Adressfeld; „Abbrechen“ dort behält diesen.',
