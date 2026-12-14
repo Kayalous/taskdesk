@@ -1569,7 +1569,8 @@ export function Chat(props: {
   /** Fork before this message: the new task shows and opens at once. */
   onFork?: (eventId: string) => void;
   /** Take a queued message back (it hides at once). */
-  onCancelQueued?: (eventId: string) => void;
+  /** Resolves false when the message could not be taken back (the agent read it already). */
+  onCancelQueued?: (eventId: string) => Promise<boolean>;
   /** Retry on a message that did not get through (optimistic.ts `retry`). */
   onRetryUnsent?: (eventId: string) => void;
   /** Edit on a message that did not get through: out of the chat, its text back into the reply box. */
@@ -1968,7 +1969,7 @@ export function Chat(props: {
     });
   };
   const cancelQueued = (eventId: string) =>
-    props.onCancelQueued ? props.onCancelQueued(eventId) : void api.cancelQueued(task.id, eventId).catch((e: Error) => flashNote(e.message));
+    props.onCancelQueued ? props.onCancelQueued(eventId) : api.cancelQueued(task.id, eventId).then(() => true, (e: Error) => (flashNote(e.message), false));
 
   const { composing, onOpenComposer } = props;
   const [titleOpen, setTitleOpen] = useState(false);
@@ -2014,10 +2015,11 @@ export function Chat(props: {
   }, keptKey(task.id));
   // Edit a queued message (like Claude's desktop app): it leaves the queue and comes back into the reply box, with its
   // quote above the box and its files as tiles (images renumbered after those already there); text in the box stays below.
-  const editQueued = (ev: Extract<ChatEvent, { kind: "user" }>) => {
+  // The box fills only once the message is out of the queue: one the agent read already stays sent, no copy to send again.
+  const editQueued = async (ev: Extract<ChatEvent, { kind: "user" }>) => {
     if (ev.local) {
       if (props.onDiscardUnsent?.(ev.id) == null) return;
-    } else cancelQueued(ev.id);
+    } else if (!(await cancelQueued(ev.id))) return;
     const { files: paths, refs } = splitAttachments(ev.text);
     const images = [...refs.entries()].sort((a, b) => a[0] - b[0]).map(([, path]) => path);
     const others = paths.filter((p) => !images.includes(p));
