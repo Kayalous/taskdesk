@@ -44,8 +44,11 @@ export function NetworkPage({ flash, servers }: { flash: (text: string) => void;
       .catch(() => {});
   }, []);
 
+  // The Add (or Stop) button whose call runs: it shimmers until the code (or the answer) is there.
+  const [working, setWorking] = useState<string | null>(null);
   const add = useCallback(async (kind: Join["kind"]) => {
     setError("");
+    setWorking(kind);
     try {
       const r = await api.meshJoin(kind);
       const qr = kind === "phone" ? await QRCode.toDataURL(r.code, { errorCorrectionLevel: "M", margin: 2, width: 240 }) : undefined;
@@ -54,6 +57,8 @@ export function NetworkPage({ flash, servers }: { flash: (text: string) => void;
       if (kind === "desktop") navigator.clipboard.writeText(r.code).then(() => flash(tr("Code copied")), () => {});
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setWorking(null);
     }
   }, [flash, tr]);
 
@@ -69,12 +74,15 @@ export function NetworkPage({ flash, servers }: { flash: (text: string) => void;
   }, [add]);
 
   const stopShare = async (s: MeshShare) => {
+    setWorking(`stop:${s.id}`);
     try {
       await api.deleteMeshShare(s.id);
       flash(tr("Stopped sharing {label}", { label: s.label }));
       load();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setWorking(null);
     }
   };
 
@@ -109,12 +117,12 @@ export function NetworkPage({ flash, servers }: { flash: (text: string) => void;
       {/* How another device joins this server's own network. */}
       <SetGroup title={tr("Taskdesk network")} tip={tr("Your devices reach this server over its own network; no account needed")}>
         <SetRow label={tr("Add a phone")} status={tr("A QR code for the phone app")}>
-          <Button size="sm" onClick={() => void add("phone")} tip={tr("A QR code for the phone app on another phone · P")} kbd="P">
+          <Button size="sm" busy={working === "phone"} onClick={() => void add("phone")} tip={tr("A QR code for the phone app on another phone · P")} kbd="P">
             {tr("Add")}
           </Button>
         </SetRow>
         <SetRow label={tr("Add a computer")} status={tr("An invite link for the desktop app")}>
-          <Button size="sm" onClick={() => void add("desktop")} tip={tr("An invite link for the desktop app on another computer · C")} kbd="C">
+          <Button size="sm" busy={working === "desktop"} onClick={() => void add("desktop")} tip={tr("An invite link for the desktop app on another computer · C")} kbd="C">
             {tr("Add")}
           </Button>
         </SetRow>
@@ -175,7 +183,7 @@ export function NetworkPage({ flash, servers }: { flash: (text: string) => void;
             <Button size="sm" variant="ghost" onClick={() => void copyShare(s)}>
               {tr("Copy link")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => void stopShare(s)}>
+            <Button size="sm" variant="ghost" busy={working === `stop:${s.id}`} onClick={() => void stopShare(s)}>
               {tr("Stop")}
             </Button>
           </SetRow>
