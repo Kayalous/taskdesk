@@ -1568,8 +1568,7 @@ export function Chat(props: {
   onCommand: (c: Command, card?: CardRef) => void;
   /** Fork before this message: the new task shows and opens at once. */
   onFork?: (eventId: string) => void;
-  /** Take a queued message back (it hides at once). */
-  /** Resolves false when the message could not be taken back (the agent read it already). */
+  /** Take a queued message back (it hides at once); false when it could not be (the agent read it already). */
   onCancelQueued?: (eventId: string) => Promise<boolean>;
   /** Retry on a message that did not get through (optimistic.ts `retry`). */
   onRetryUnsent?: (eventId: string) => void;
