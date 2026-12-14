@@ -369,3 +369,13 @@ test('completed kit calls release their abort listeners on success and failure',
   await assert.rejects(kit.kitJson(alice, ['garbage'], { signal }), /did not print JSON/);
   assert.equal(getEventListeners(signal, 'abort').length, 0);
 });
+
+test("the phones' Connect a service says how each service connects and what to add (as the web's Connect)", async () => {
+  const { catalogFor } = await import('./routes/logins.ts');
+  const list = catalogFor(['notion']);
+  const notion = list.find((e) => e.id === 'notion');
+  assert.deepEqual({ how: notion?.how, add: notion?.add, connected: notion?.connected }, { how: 'login', add: 'com.notion/mcp', connected: 'notion' });
+  const slack = list.find((e) => e.id === 'slack');
+  assert.equal(slack?.how, 'key');
+  assert.equal(slack?.connected, null);
+});
