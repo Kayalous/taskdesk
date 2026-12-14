@@ -337,6 +337,9 @@ class Api(private val pairing: Pairing) {
     suspend fun usage(days: Int): UsageSummary = json.decodeFromString(UsageSummary.serializer(), sendRaw("/api/usage?days=$days", "GET", null, slow = true))
     /** The same for one calendar month (`YYYY-MM`, UTC like the ledger's days). */
     suspend fun usage(month: String): UsageSummary = json.decodeFromString(UsageSummary.serializer(), sendRaw("/api/usage?month=$month", "GET", null, slow = true))
+    /** Settings › AI cost › By provider › Pick plan: a Claude account's plan (null: unknown again). Admins, or the
+     *  single person outside a shared server (the route checks). */
+    suspend fun setUsagePlan(account: String, plan: String?) { send("/api/usage/plan", "POST", mapOf("account" to account, "plan" to plan)) }
     suspend fun bots(): List<BotStats> = json.decodeFromString(ListSerializer(BotStats.serializer()), send("/api/bots"))
 
     suspend fun todos(): TodosPage = json.decodeFromString(TodosPage.serializer(), send("/api/todos"))
