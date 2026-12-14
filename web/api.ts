@@ -650,7 +650,7 @@ const rawApi = {
   usage: async (range: number | string, waitPlans = false) => {
     const period = `${typeof range === 'number' ? 'days' : 'month'}=${range}`;
     const report = await call<UsageSummary>('GET', `/api/usage?${period}&report=1${waitPlans ? '&waitPlans=1' : ''}`, undefined, waitPlans ? 55_000 : 12_000);
-    if (!report?.total || !Array.isArray(report.perDay)) throw new Error('Invalid usage report');
+    if (!report?.total || !Array.isArray(report.perDay)) throw new Error(tr('Could not load the usage.'));
     return report;
   },
   /** How this server updates itself (server mode; server/serverupdate.ts). */
