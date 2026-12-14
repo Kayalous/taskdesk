@@ -30,6 +30,10 @@ import { Input } from "./components/ui/input.tsx";
 import { Textarea } from "./components/ui/textarea.tsx";
 import { chipClass } from "./ui/classes.ts";
 
+// The draft's uploaded files stay with its saved text (newdraft.ts) across a reload or another page, as in the reply
+// box; a failed start's text that comes back (`waiting`) has none.
+const NEW_FILES = 'files:new';
+
 /**
  * Private (⇧⌘I): the Mac app showing a server can start the task in the Mac's own Taskdesk instead, a private session
  * that never reaches the server (server/private.ts). The app does it (electron/main.cjs, taskdesk://private-task).
@@ -272,7 +276,7 @@ export function NewSession({ onCancel, onStart, waiting, onTake, developer = tru
       prevPrompt.current = dropRef(prevPrompt.current, n);
       setPrompt((cur) => dropRef(cur, n));
     },
-  });
+  }, waiting.includes(draft) ? undefined : NEW_FILES);
   // A label deleted from the text (select and delete, cut) takes its image out too, like its X does.
   useEffect(() => {
     const gone = goneRefs(prevPrompt.current, prompt);
