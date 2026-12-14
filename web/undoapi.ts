@@ -138,6 +138,10 @@ export const UNDO_TABLE: Record<string, Entry> = {
   usagePlan: { what: () => t("Set an account's plan"), why: () => t("Pick the plan again on the Usage page.") },
   // Server
   setServerUpdate: { what: () => t("Changed server updates"), why: () => t("An update cannot be taken back; change the setting again.") },
+  // Team changes server access or issues a one-time credential.
+  setPersonAdmin: { what: () => t("Changed a person's role"), why: SECURITY },
+  removePerson: { what: () => t("Removed a person from the server"), why: SECURITY },
+  newInvite: { what: () => t("Made an invite link"), why: SECURITY },
   // WhatsApp
   whatsappLink: { what: () => t("Linked WhatsApp"), why: () => t("Unlink it in Settings › Chat apps › WhatsApp.") },
   whatsappUnlink: { what: () => t("Unlinked WhatsApp"), why: () => t("Link it again with a new QR code.") },
@@ -165,11 +169,11 @@ export const UNDO_TABLE: Record<string, Entry> = {
   passwordImport: { what: () => t("Imported passwords"), why: () => t("Delete them in Passwords.") },
   passwordCopy: { what: () => t("Copied a vault"), why: () => t("Delete the copy in Passwords.") },
   passwordStopSync: { what: () => t("Stopped a vault's sync"), why: () => t("Copy it in again to sync.") },
-  // Settings › Keys (docs/secrets.md): a key went to the server; a level is a security setting.
+  // Settings › Passwords and keys › Keys (docs/secrets.md): a key went to the server; a level is a security setting.
   secretSet: { what: () => t("Saved a key"), why: SECRET },
   secretLevel: { what: () => t("Changed a key's level"), why: SECURITY },
-  secretDelete: { what: () => t("Deleted a key"), why: () => t("It is in its vault's archive; store it again on Settings › Keys.") },
-  secretTitle: { what: () => t("Renamed a key"), why: () => t("Rename it again on Settings › Keys.") },
+  secretDelete: { what: () => t("Deleted a key"), why: () => t("It is in its vault's archive; store it again on Settings › Passwords and keys › Keys.") },
+  secretTitle: { what: () => t("Renamed a key"), why: () => t("Rename it again on Settings › Passwords and keys › Keys.") },
   // Your computer and the phone
   macPairing: { what: () => t("Paired a computer"), why: SECURITY },
   macUnpair: { what: () => t("Unpaired a computer"), why: SECURITY },
@@ -197,6 +201,7 @@ export const UNDO_TABLE: Record<string, Entry> = {
   loginAgain: { what: () => t("Signed in again"), why: SECRET },
   loginDevice: { what: () => t("Signed in again"), why: SECRET },
   setConnectorLevel: { what: () => t("Changed a connector's level"), why: () => t("Set it again in Connectors.") },
+  githubLogout: { what: () => t("Signed out of GitHub"), why: () => t("Sign in again in Settings › Connectors › GitHub.") },
   // The GitHub App of the sign-in: a change drops the old app's token, so going back needs a new sign-in too.
   setGithubApp: { what: () => t("Changed the GitHub App"), why: () => t("Set the other app again in Settings › Connectors › GitHub and sign in again.") },
   // Server browser
@@ -264,7 +269,7 @@ export const UNDO_TABLE: Record<string, Entry> = {
 /** Change calls whose place of the click records the step itself (with a real inverse where there is one): the
  *  table must not record them a second time. */
 export const AT_CLICK = [
-  "setModel", "use", "switchAccount", "defaultPlace", "openSideChat", "setSeen", "create", "todoTask", "reply", "setBugOffers",
+  "setModel", "use", "switchAccount", "defaultPlace", "openSideChat", "setSeen", "create", "todoTask", "reply", "setBugOffers", "setClipboard",
   "remind", "fork", "setBot", "nameJob", "cronJob", "setWork", "rename", "saveSettings", "accountOrder", "providerEmail",
   "addTodo", "editTodo", "deleteTodo", "addTodoGroup", "editTodoGroup", "deleteTodoGroup",
   "addIssue", "editIssue", "deleteIssue", "restoreIssue", "addIssueGroup", "editIssueGroup", "deleteIssueGroup",
@@ -292,6 +297,8 @@ export const NO_STEP = [
   "devServerStart", "devServerRestart", "devServerStop",
   // The desktop app reports its own version (Settings › Maintenance › Versions); nothing the person changed.
   "deviceSeen",
+  // clipboard_set (server/clipboard.ts): a window says it is in use, a device reports a copy; nothing to take back.
+  "clipboardHere", "clipboardCopied",
   // The app reports the person's time zone on start (App.tsx): no click of the person's.
   "setTimeZone",
   // Learned dictionary words from edits to dictated text (web/dictlearn.ts): automatic background learning, removable in Settings › Voice › Dictionary.
@@ -300,7 +307,7 @@ export const NO_STEP = [
   "importSessions",
   // Add a person (Settings › Team): makes a Linux user on the server; a person is removed by an admin on the server, not by Undo.
   "addPerson",
-  // Settings › Keys: showing a value and checking a key change nothing.
+  // Settings › Passwords and keys › Keys: showing a value and checking a key change nothing.
   "secretReveal", "secretCheck",
 ];
 
